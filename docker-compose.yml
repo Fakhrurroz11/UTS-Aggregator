@@ -1,0 +1,37 @@
+version: '3.8' # Versi syntax Docker Compose
+
+services:
+  aggregator:
+    build: 
+      context: . # Build dari direktori saat ini (uts-aggregator)
+      dockerfile: Dockerfile # Menggunakan Dockerfile utama Anda
+    container_name: uts_aggregator_service
+    ports:
+      - "8080:8080" # Map port 8080 host ke 8080 container
+    # Volume untuk persistensi DB (opsional, tapi bagus untuk data nyata)
+    # Jika Anda ingin DB tetap ada setelah 'docker-compose down':
+    volumes:
+      - ./aggregator_storage.db:/app/aggregator_storage.db
+    networks:
+      - app-network # Bergabung ke jaringan internal
+
+  publisher:
+    build:
+      context: ./publisher # Build dari folder publisher
+      # Kita bisa buat Dockerfile sederhana di folder publisher, atau inline:
+      dockerfile_inline: |
+        FROM python:3.11-slim
+        WORKDIR /app
+        COPY requirements.txt ./
+        RUN pip install --no-cache-dir -r requirements.txt
+        COPY main.py ./
+        CMD ["python", "main.py"]
+    container_name: uts_publisher_client
+    depends_on:
+      - aggregator # Pastikan aggregator start dulu (tidak menjamin siap)
+    networks:
+      - app-network # Bergabung ke jaringan internal yang sama
+
+networks:
+  app-network: # Definisikan jaringan kustom
+    driver: bridge # Driver jaringan default
